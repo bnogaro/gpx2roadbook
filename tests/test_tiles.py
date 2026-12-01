@@ -169,7 +169,7 @@ def test_get_tile_names_the_tool_and_says_which_copy_it_has(
     sent: list[dict[str, str]] = []
 
     def urlopen(req: object, **_kwargs: object) -> _Answer:
-        sent.append(dict(req.header_items()))  # ty: ignore[unresolved-attribute]  # a Request
+        sent.append(dict(req.header_items()))  # ty: ignore[missing-attribute]  # a Request
         return _Answer(PNG, "image/png")
 
     monkeypatch.setattr("urllib.request.urlopen", urlopen)

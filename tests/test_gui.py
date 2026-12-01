@@ -73,7 +73,7 @@ async def test_the_start_time_and_speed_come_once_there_is_a_date(user: User) ->
 
 def _pick(user: User, marker: str, value: str) -> None:
     for element in user.find(marker=marker).elements:
-        element.value = value  # ty: ignore[unresolved-attribute]  # a date or time input
+        element.value = value  # ty: ignore[missing-attribute]  # a date or time input
 
 
 @pytest.mark.skipif(not FLAT.exists(), reason="sample GPX not present")
@@ -86,7 +86,7 @@ async def test_picking_a_gpx_and_making_the_road_book(user: User, tmp_path: Path
     user.find(marker="gpx").type(str(gpx))
     await user.should_see(str(tmp_path / "ride.roadbook.html"))  # the output, next to it
     for chip in user.find(marker="category-water").elements:  # unticked: no water on this road book
-        chip.selected = False  # ty: ignore[unresolved-attribute]  # as a click does in a window; the simulation can't
+        chip.selected = False  # ty: ignore[missing-attribute]  # as a click does in a window; the simulation can't
     user.find(marker="make").click()
     await user.should_see(marker="wrote", retries=50)
     assert (tmp_path / "ride.roadbook.html").is_file()
@@ -96,7 +96,7 @@ async def test_picking_a_gpx_and_making_the_road_book(user: User, tmp_path: Path
     await user.should_see("Strips PDF")  # the road book holds the strips alone: its buttons say so
     await user.should_see("690 POIs")
     await user.should_see(marker="command")
-    command = next(iter(user.find(marker="command").elements)).text  # ty: ignore[unresolved-attribute]  # a label
+    command = next(iter(user.find(marker="command").elements)).text  # ty: ignore[missing-attribute]  # a label
     assert "--categories toilets,bakery,cafe" in command
     await user.should_see(kind=ui.log)
     _switch(user, "fr")  # what the run made, said again in French
@@ -115,7 +115,7 @@ async def test_the_run_s_log_says_each_step_once_while_the_preview_builds_too(us
     await user.should_see(marker="wrote", retries=80)
     await user.should_see(marker="preview-frame", retries=50)
     log = next(iter(user.find(kind=ui.log).elements))
-    lines = [line.text for line in log.default_slot.children]  # ty: ignore[unresolved-attribute]  # its labels
+    lines = [line.text for line in log.default_slot.children]  # ty: ignore[missing-attribute]  # its labels
     assert lines.count("Read ride.gpx: 4304 track points, 690 waypoints") == 1
     assert len(lines) == len(set(lines))
 
@@ -219,7 +219,7 @@ async def test_a_device_on_the_network_uploads_and_downloads_and_gets_no_path(ph
         await phone.should_not_see(marker=marker)
     await phone.should_see("No GPX yet")
     for upload in phone.find(marker="upload").elements:
-        await upload.handle_uploads(  # ty: ignore[unresolved-attribute]  # as a browser's upload does
+        await upload.handle_uploads(  # ty: ignore[missing-attribute]  # as a browser's upload does
             [SmallFileUpload("ride.gpx", "application/gpx+xml", FLAT.read_bytes())]
         )
     await phone.should_see("ride.gpx", retries=50)
@@ -279,14 +279,14 @@ async def test_the_last_settings_come_back_and_are_saved_as_they_change(user: Us
     assert saved == {"ride": {"date": "2026-10-17", "start": "08:30", "breaks": [[95.0, 45.0]]}}
     assert load_config(remembered)["ride"]["start"] == "08:30"  # a file the CLI takes with --config
     for chip in user.find(marker="category-water").elements:
-        chip.selected = False  # ty: ignore[unresolved-attribute]  # as a click does
+        chip.selected = False  # ty: ignore[missing-attribute]  # as a click does
     await _saved(remembered, lambda cfg: "water" not in cfg.get("pois", {}).get("enabled", ["water"]))
     user.find(marker="settings-menu").click()
     user.find(marker="reset").click()
     await user.should_see("Settings back to the defaults")
     await user.should_not_see(marker="break-km-0")
     await user.should_not_see(marker="start")  # no date any more
-    assert all(chip.selected for chip in user.find(marker="category-water").elements)  # ty: ignore[unresolved-attribute]
+    assert all(chip.selected for chip in user.find(marker="category-water").elements)  # ty: ignore[missing-attribute]
     assert await _saved(remembered, lambda cfg: not cfg) == {}
 
 
@@ -357,7 +357,7 @@ def _english_left(user: User) -> list[str]:
     tooltips and a menu's choices, shown or folded away."""
     english = {text for text, french in catalog("fr").items() if french != text}
     shown: list[str] = []
-    for element in user.client.elements.values():  # ty: ignore[unresolved-attribute]  # opened: a client
+    for element in user.client.elements.values():  # ty: ignore[missing-union-attribute]  # opened: a client
         shown += [getattr(element, "text", ""), element.props.get("label", ""), element.props.get("hint", "")]
         shown += [
             str(option.get("label", "")) for option in element.props.get("options", []) if isinstance(option, dict)
@@ -409,11 +409,11 @@ async def test_on_a_first_launch_a_french_window_makes_a_french_road_book(user: 
 
 def _switch(user: User, lang: str) -> None:
     for toggle in user.find(marker="language").elements:
-        toggle.value = lang  # ty: ignore[unresolved-attribute]  # as a click does
+        toggle.value = lang  # ty: ignore[missing-attribute]  # as a click does
 
 
 def _value(user: User, marker: str) -> Any:  # noqa: ANN401  a field's value
-    return next(iter(user.find(marker=marker).elements)).value  # ty: ignore[unresolved-attribute]
+    return next(iter(user.find(marker=marker).elements)).value  # ty: ignore[missing-attribute]
 
 
 async def _saved(file: Path, done: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:

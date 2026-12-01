@@ -98,7 +98,7 @@ def label[E: Element](element: E, language: Language, words: Callable[[str], str
     if isinstance(element, ui.switch):
         element.bind_text_from(language, "lang", backward=words)
     else:
-        element.bind_label_from(language, "lang", backward=words)  # ty: ignore[unresolved-attribute]  # a field's
+        element.bind_label_from(language, "lang", backward=words)  # ty: ignore[missing-attribute]  # a field's
     return element
 
 

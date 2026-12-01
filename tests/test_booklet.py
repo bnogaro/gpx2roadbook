@@ -440,7 +440,7 @@ def test_a_spread_with_a_stop_off_the_road_has_a_mini_map_on_its_left_page() -> 
 def test_the_overview_marks_where_each_spread_starts() -> None:
     b = _mapped([Stop([_poi(k, "bakery", off=200)]) for k in range(2, 98, 3)])
     marked: list[list[tuple[float, str]]] = []
-    b.map_svg = lambda pages: marked.append(pages) or "<svg/>"  # ty: ignore[invalid-assignment]
+    b.map_svg = lambda pages: marked.append(pages) or "<svg/>"
     pages = b.pages()
     mid = centre(len(pages))
     the_map = pages[mid]
