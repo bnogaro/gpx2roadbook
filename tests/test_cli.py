@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from roadbook import api
 from roadbook.cli import _echo_lookup, app
-from roadbook.config import Settings
+from roadbook.config import Settings, load_config
 from roadbook.osm import Report
 
 FLAT = Path(__file__).parent.parent / "samples" / "paris_le_mans.gpx"
@@ -47,6 +47,33 @@ def test_a_pdf_the_browser_could_not_print_is_reported(
     assert result.exit_code == 1
     assert "PDF not written" in result.output
     assert (tmp_path / "rb.html").exists()  # the HTML is written all the same
+
+
+@pytest.mark.skipif(not FLAT.exists(), reason="sample GPX not present")
+@pytest.mark.parametrize(
+    ("args", "kind"),
+    [
+        ([], "strip"),
+        (["--config"], "line"),  # the file's, which no --layout overrides
+        (["--config", "--layout", "strip"], "strip"),  # given, it does
+        (["--layout", "line"], "line"),
+    ],
+)
+def test_the_layout_is_the_option_s_else_the_config_file_s(args: list[str], kind: str, tmp_path: Path) -> None:
+    config, out = tmp_path / "my.toml", tmp_path / "rb.html"
+    config.write_text('[render]\nlayout = "line"\n', encoding="utf-8")
+    given = [x for a in args for x in ([a, str(config)] if a == "--config" else [a])]
+    result = CliRunner().invoke(app, [str(FLAT), "-o", str(out), *given])
+    assert result.exit_code == 0
+    page = out.read_text(encoding="utf-8")
+    assert ('<div class="ribbon"' in page) == (kind == "line")
+
+
+def test_an_unknown_layout_is_refused() -> None:
+    cfg = load_config()
+    cfg["render"]["layout"] = "ribbon"
+    with pytest.raises(ValueError, match=r"render\.layout 'ribbon': not one of strip, line"):
+        Settings.of(cfg)
 
 
 def test_a_lookup_says_what_it_found_and_where(capsys: pytest.CaptureFixture[str]) -> None:

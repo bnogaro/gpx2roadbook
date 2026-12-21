@@ -2,7 +2,7 @@
 
 # the settings' labels and help, in settings.SETTINGS's order
 "Layout" = "Mise en page"
-"strip: vertical, top tube. line: one horizontal ribbon of tokens." = "bande : verticale, sur le tube horizontal. ruban : un seul ruban horizontal de repères."
+"strip (default): vertical, top tube. line: one horizontal ribbon of tokens." = "bande (par défaut) : verticale, sur le tube horizontal. ruban : un seul ruban horizontal de repères."
 "Paper size" = "Format du papier"
 "Paper size, e.g. A4, A5, Letter." = "Format du papier, par ex. A4, A5, Letter."
 "Language of the road book" = "Langue du roadbook"

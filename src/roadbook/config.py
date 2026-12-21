@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 ESCAPES = {'"': '\\"', "\\": "\\\\"}
+LAYOUTS = ("strip", "line")  # render.LAYOUT_WIDTH's
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
@@ -369,6 +370,9 @@ class RenderSettings:
     def of(cls, table: dict[str, Any]) -> Self:
         if table["language"] not in LANGUAGES:
             msg = f"render.language {table['language']!r}: not one of {', '.join(LANGUAGES)}"
+            raise ValueError(msg)
+        if table["layout"] not in LAYOUTS:
+            msg = f"render.layout {table['layout']!r}: not one of {', '.join(LAYOUTS)}"
             raise ValueError(msg)
         return cls(**table)
 
