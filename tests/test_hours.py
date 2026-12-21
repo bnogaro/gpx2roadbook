@@ -159,6 +159,20 @@ def test_overpass_falls_back_to_its_mirror(tmp_path: Path) -> None:
     assert http.urls == list(OVERPASS)
 
 
+def test_an_overpass_timeout_is_not_cached_as_no_hours(tmp_path: Path) -> None:
+    class TimedOut(FakeHttp):
+        """Overpass answers 200 all the same, with nothing found and a remark; Nominatim is down."""
+
+        def __call__(self, url: str, data: dict[str, str] | None) -> Any:  # noqa: ANN401
+            super().__call__(url, data)
+            return {"elements": [], "remark": "runtime error: Query timed out"}
+
+    assert _lookup([_poi()], tmp_path, TimedOut(down=(NOMINATIM,))).failed
+    pois = [_poi()]
+    _lookup(pois, tmp_path, FakeHttp())  # asked again, not known to have none
+    assert pois[0].opening_hours
+
+
 def test_overpass_down_falls_back_to_nominatim(tmp_path: Path) -> None:
     http = FakeHttp(down=tuple(OVERPASS))
     shops = [_poi(), _poi(lat=LAT + 0.00001)]
