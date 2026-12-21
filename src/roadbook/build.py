@@ -37,6 +37,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
+ROUNDED_KM = 0.1  # a checkpoint this little past the finish is at it: the route's length, as shown, is rounded
+
+
 def _checkpoints(length_km: float, settings: CheckpointsSettings) -> list[tuple[float, str]]:
     cps: list[tuple[float, str]] = []
     every = settings.every_km
@@ -45,7 +48,11 @@ def _checkpoints(length_km: float, settings: CheckpointsSettings) -> list[tuple[
         while k < length_km - every / 4:  # skip one that would sit right on the finish
             cps.append((float(k), ""))
             k += every
-    cps += settings.extra
+    for km, label in settings.extra:
+        if 0 <= km <= length_km + ROUNDED_KM:
+            cps.append((min(km, length_km), label))
+        else:
+            log.warning("Checkpoint at km %g left out: the route goes from km 0 to km %.1f.", km, length_km)
     return sorted(cps)
 
 

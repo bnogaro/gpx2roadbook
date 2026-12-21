@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import logging
 import re
 from typing import TYPE_CHECKING
@@ -44,11 +45,25 @@ def _fill_missing(ele: np.ndarray) -> np.ndarray:
     return np.interp(idx, idx[ok], ele[ok])
 
 
+# the encoding an XML file declares, in ASCII whatever the encoding: <?xml version="1.0" encoding="ISO-8859-1"?>
+_DECLARED = re.compile(rb"""^\s*<\?xml[^>]*?\sencoding\s*=\s*["']([A-Za-z][\w.-]*)["']""")
+_BOMS = {codecs.BOM_UTF8: "utf-8-sig", codecs.BOM_UTF16_LE: "utf-16", codecs.BOM_UTF16_BE: "utf-16"}
+
+
+def _decode(raw: bytes) -> str:
+    """An XML file's text, in the encoding its first bytes tell, or it declares; else UTF-8. Raises ValueError for one
+    it isn't in, LookupError for one there is none of."""
+    for bom, encoding in _BOMS.items():
+        if raw.startswith(bom):
+            return raw.decode(encoding)
+    declared = _DECLARED.match(raw)
+    return raw.decode(declared[1].decode("ascii") if declared else "utf-8")
+
+
 def read_gpx(path: Path) -> tuple[Track, list[Poi]]:
     try:
-        with path.open(encoding="utf-8") as fh:
-            gpx = gpxpy.parse(fh)
-    except (OSError, UnicodeDecodeError, gpxpy.gpx.GPXException) as exc:
+        gpx = gpxpy.parse(_decode(path.read_bytes()))
+    except (OSError, UnicodeError, LookupError, gpxpy.gpx.GPXException) as exc:
         msg = f"{path.name}: not a GPX file the road book can read ({exc})"
         raise GpxError(msg) from exc
 

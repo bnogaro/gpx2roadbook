@@ -84,7 +84,9 @@ def test_a_session_picks_from_menus_and_reaches_the_command() -> None:
         + "95:45 180:30"
         + ENTER  # planned breaks
         + DOWN * 3
-        + (SPACE + DOWN) * 7
+        + (SPACE + DOWN) * 5
+        + DOWN  # cash, unticked by default
+        + (SPACE + DOWN) * 2
         + ENTER  # categories: untick cafe … icecream, keep water, toilets, bakery
         + "y"  # PDF
         + ENTER  # output: as offered

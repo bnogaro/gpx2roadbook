@@ -38,7 +38,7 @@ The same word for the same thing, everywhere:
 | warning | alerte |
 | sunrise, sunset | lever, coucher du soleil |
 | arrival time (estimate) | heure de passage (estimée) |
-| water, toilets, bakery, café, food, fast food, grocery, fuel, vending machine, ice cream, lodging | eau, toilettes, boulangerie, café, restauration, restauration rapide, épicerie, station-service, distributeur, glacier, hébergement |
+| water, toilets, bakery, café, food, fast food, grocery, fuel, cash machine, vending machine, ice cream, lodging | eau, toilettes, boulangerie, café, restauration, restauration rapide, épicerie, station-service, distributeur de billets, distributeur, glacier, hébergement |
 
 - **Typography:** a no-break space (U+00A0) before `:` `;` `!` `?` and between a number and its unit or `%`; `«` `»`
   for quotes; `–` between times, as in English.

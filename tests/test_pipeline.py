@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from roadbook import api
-from roadbook.build import _snap_to_climbs, build
-from roadbook.config import Settings, load_config
+from roadbook.build import _checkpoints, _snap_to_climbs, build
+from roadbook.config import CheckpointsSettings, Settings, load_config
 from roadbook.kinds import KINDS
 from roadbook.model import Climb, Glyph, Item, Poi, Roadbook, Stop, Track
 from roadbook.pois import classify, cluster, emoji_counts
@@ -250,6 +250,29 @@ def test_climb_row_with_a_stop_folds_its_category_onto_the_emoji() -> None:
     )
     assert capped.emojis[1:] == [Glyph("🍔")]
     assert capped.more
+
+
+def test_a_checkpoint_off_the_route_is_left_out_with_a_warning(caplog: pytest.LogCaptureFixture) -> None:
+    settings = CheckpointsSettings(0, ((-3.0, "Before"), (50.0, "Lunch"), (100.04, "Finish"), (250.0, "After")))
+    assert _checkpoints(100.0, settings) == [(50.0, "Lunch"), (100.0, "Finish")]
+    assert [m.split(" left out")[0] for m in caplog.messages] == ["Checkpoint at km -3", "Checkpoint at km 250"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "category"),
+    [
+        ("Distributeur automatique", "vending"),
+        ("Distributeur automatique de billets", "cash"),
+        ("Distributeur de billets", "cash"),
+        ("ATM", "cash"),
+    ],
+)
+def test_a_cash_machine_is_no_vending_machine(kind: str, category: str) -> None:
+    poi = Poi(name="", type=kind, lat=0, lon=0)
+    settings = Settings.of(load_config())
+    classify([poi], settings.categories)
+    assert poi.category == category
+    assert "cash" not in {*settings.pois.enabled, *settings.booklet.food, *settings.booklet.water}
 
 
 def test_marker_rows_show_their_own_emoji_and_numbered_checkpoints_count_down() -> None:

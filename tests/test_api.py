@@ -9,6 +9,7 @@ from roadbook import api
 from roadbook.cli import app
 from roadbook.config import load_config
 from roadbook.osm import Report
+from roadbook.parse import read_gpx
 
 FLAT = Path(__file__).parent.parent / "samples" / "paris_le_mans.gpx"
 pytestmark = pytest.mark.skipif(not FLAT.exists(), reason="sample GPX not present")
@@ -65,6 +66,27 @@ def test_a_file_the_road_book_cannot_be_made_from_is_a_gpx_error(tmp_path: Path,
     assert result.exit_code == 1
     assert says in result.output
     assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("declared", "encoding"),
+    [("ISO-8859-1", "iso-8859-1"), ("UTF-16", "utf-16"), ("UTF-8", "utf-8-sig"), ("utf-8", "utf-8"), (None, "utf-8")],
+)
+def test_a_gpx_is_read_in_the_encoding_it_declares(declared: str | None, encoding: str, tmp_path: Path) -> None:
+    gpx = tmp_path / "ride.gpx"
+    head = f'<?xml version="1.0" encoding="{declared}"?>' if declared else ""
+    points = "".join(f'<trkpt lat="43.0" lon="{0.01 * i}"/>' for i in range(3))
+    text = f'{head}<gpx version="1.1" creator="t"><trk><name>Été</name><trkseg>{points}</trkseg></trk></gpx>'
+    gpx.write_bytes(text.encode(encoding))
+    assert read_gpx(gpx)[0].name == "Été"
+
+
+@pytest.mark.parametrize("declared", ["klingon", "UTF-8"])
+def test_a_gpx_in_no_encoding_it_declares_is_said(declared: str, tmp_path: Path) -> None:
+    gpx = tmp_path / "ride.gpx"
+    gpx.write_bytes(f'<?xml version="1.0" encoding="{declared}"?><gpx>Été</gpx>'.encode("iso-8859-1"))
+    with pytest.raises(api.GpxError, match=r"ride\.gpx: not a GPX file"):
+        read_gpx(gpx)
 
 
 def test_a_preview_builds_offline_and_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
