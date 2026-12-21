@@ -167,8 +167,7 @@ class RunPanel:
             logger.setLevel(level)
             self.button.enable()
             self.show_log()
-        if result is not None:  # None: the app is shutting down
-            self.done(result)
+        self.done(result)
 
     def _run(self, gpx: Path, cfg: dict[str, Any], out: Path | None, *, pdf: bool) -> Result:
         """The run, on its worker thread: its log is this thread's."""
@@ -283,12 +282,11 @@ class RunPanel:
             await run.io_bound(webbrowser.open, self.result.html.parent.as_uri())
 
     def copy(self) -> None:
-        ui.clipboard.write(self.command.text)  # not awaited: a plain function in nicegui 3.18
+        ui.clipboard.write(self.command.text)  # not awaited: a plain function in nicegui 4.2
         ui.notify(translate("Command copied", self.language.lang))
 
 
 async def _download(file: Path, media_type: str) -> None:
     """Hand a file to the device: read off the event loop, then sent as the download's content."""
     data = await run.io_bound(file.read_bytes)
-    if data is not None:  # None: the app is shutting down
-        ui.download.content(data, file.name, media_type)
+    ui.download.content(data, file.name, media_type)

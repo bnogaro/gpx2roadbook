@@ -49,9 +49,9 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python: ["3.12", "3.13", "3.14", "3.15"]  # every version requires-python takes
-        include:  # the systems the app is made for, on the Python it is built with (.python-version)
+        include:  # Windows too, on the Python the app is built with (.python-version); not macOS, whose runners
+          # are too rarely free: app.yml still builds and checks the app there
           - {os: windows-latest, python: "3.14"}
-          - {os: macos-latest, python: "3.14"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

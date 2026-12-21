@@ -129,9 +129,9 @@ def main(  # noqa: PLR0913, PLR0917  one parameter per CLI option, as Typer expe
         typer.Option(*st.OUT.decls, "-o", help=st.OUT.help),
     ] = None,
     layout: Annotated[
-        Layout,
+        Layout | None,
         typer.Option(*st.LAYOUT.decls, help=st.LAYOUT.help),
-    ] = Layout.strip,
+    ] = None,
     width: Annotated[
         float | None,
         typer.Option(*st.WIDTH.decls, help=st.WIDTH.help),
@@ -306,9 +306,9 @@ def main(  # noqa: PLR0913, PLR0917  one parameter per CLI option, as Typer expe
     cfg = load_config(config)
     if config:
         log.info("Settings: the defaults, then %s", config)
-    st.LAYOUT.set(cfg, layout.value)
     start_date, start_time = _start(start)
     for setting, value in (
+        (st.LAYOUT, layout and layout.value),
         (st.WIDTH, width),
         (st.LENGTH, length),
         (st.PAGE, page),

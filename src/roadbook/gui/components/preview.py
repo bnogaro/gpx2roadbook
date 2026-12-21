@@ -200,7 +200,7 @@ class PreviewPanel:
         shot, error = None, None
         if self.form.gpx and await run.io_bound(gpx.is_file):
             try:
-                shot = await run.io_bound(preview, gpx, cfg)  # None: the app is shutting down
+                shot = await run.io_bound(preview, gpx, cfg)
             except (ValueError, TypeError, KeyError) as exc:  # a GpxError (a ValueError), or a setting half typed
                 error = exc
         self.shot, self.error = shot, error
