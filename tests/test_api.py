@@ -105,3 +105,17 @@ def test_a_pdf_asked_for_comes_next_to_the_html(tmp_path: Path, monkeypatch: pyt
 def test_the_booklet_goes_beside_the_road_book() -> None:
     assert api.booklet_out(Path("rides/ride.roadbook.html")) == Path("rides/ride.booklet.html")
     assert api.booklet_out(Path("my book.html")) == Path("my book.booklet.html")
+
+
+def test_an_output_named_pdf_keeps_the_html_beside_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    printed: list[tuple[Path, Path]] = []
+    monkeypatch.setattr(api, "html_to_pdf", lambda html, pdf: printed.append((html, pdf)))
+    result = api.run(FLAT, load_config(), out=tmp_path / "ride.pdf")
+    assert (result.html, result.pdf) == (tmp_path / "ride.html", tmp_path / "ride.pdf")
+    assert printed[0] == (tmp_path / "ride.html", tmp_path / "ride.pdf")
+
+
+def test_an_output_in_the_home_folder_goes_there(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for home in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(home, str(tmp_path))
+    assert api.run(FLAT, load_config(), out=Path("~/ride.html")).html == tmp_path / "ride.html"

@@ -71,7 +71,7 @@
 "Warn of stretches without food from, km (0 = never)" = "Alerte si rien à manger sur, km (0 = jamais)"
 "Without a speed, the booklet warns of a stretch this long, km, with nothing to eat (default 70; 0 = never)." = "Sans vitesse, le livret signale un tronçon de cette longueur, en km, sans rien à manger (par défaut 70 ; 0 = jamais)."
 "Output file" = "Fichier de sortie"
-"Output .html (default: next to the GPX)." = "Fichier .html créé (par défaut : à côté du GPX)."
+"Output .html (default: next to the GPX); a .pdf name asks for the PDF too." = "Fichier .html créé (par défaut : à côté du GPX) ; un nom en .pdf demande aussi le PDF."
 "Also export a PDF?" = "Exporter aussi un PDF ?"
 "Also export a PDF via headless Edge/Chrome." = "Exporte aussi un PDF, avec Edge ou Chrome sans fenêtre."
 "Look everything up again online" = "Tout rechercher à nouveau en ligne"

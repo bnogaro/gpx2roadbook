@@ -201,7 +201,8 @@ def _find_browser() -> str | None:
 def html_to_pdf(html: Path, pdf: Path) -> None:
     """Print via a headless Chromium-based browser (Edge/Chrome), which renders colour emoji reliably.
 
-    Raises RuntimeError without one, subprocess.CalledProcessError if it fails, TimeoutExpired if it hangs.
+    Raises RuntimeError without one, or if it wrote nothing, subprocess.CalledProcessError if it fails, TimeoutExpired
+    if it hangs, OSError if the PDF can't be put in place: open in a viewer, on Windows.
     """
     exe = _find_browser()
     if exe is None:
@@ -209,17 +210,28 @@ def html_to_pdf(html: Path, pdf: Path) -> None:
         raise RuntimeError(msg)
     log.info("PDF: printing with %s", exe)
     start = time.perf_counter()
-    subprocess.run(  # noqa: S603  fixed argv, no shell; exe comes from PATH or a known install path
-        [
-            exe,
-            "--headless",
-            "--disable-gpu",
-            "--no-pdf-header-footer",
-            f"--print-to-pdf={pdf.resolve()}",
-            html.resolve().as_uri(),
-        ],
-        check=True,
-        capture_output=True,
-        timeout=PDF_TIMEOUT_S,
-    )
+    # printed under another name, then put in place: the browser exits 0 even when it couldn't write the file, which
+    # an older PDF of that name would hide
+    part = pdf.resolve().with_name(f"{pdf.stem}.part.pdf")
+    part.unlink(missing_ok=True)
+    try:
+        subprocess.run(  # noqa: S603  fixed argv, no shell; exe comes from PATH or a known install path
+            [
+                exe,
+                "--headless",
+                "--disable-gpu",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={part}",
+                html.resolve().as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=PDF_TIMEOUT_S,
+        )
+        if not part.is_file():
+            msg = f"{Path(exe).stem} wrote no {pdf.name}"
+            raise RuntimeError(msg)
+        part.replace(pdf)
+    finally:
+        part.unlink(missing_ok=True)
     log.info("PDF: printed in %.1f s", time.perf_counter() - start)

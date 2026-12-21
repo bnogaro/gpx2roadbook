@@ -445,7 +445,9 @@ FOOD_GAP_KM = Setting(
     float,
     when=lambda cfg: booklet(cfg) and not paced(cfg),
 )
-OUT = Setting("--out", "Output .html (default: next to the GPX).", "Output file", group=RUN)
+OUT = Setting(
+    "--out", "Output .html (default: next to the GPX); a .pdf name asks for the PDF too.", "Output file", group=RUN
+)
 PDF = Setting("--pdf", "Also export a PDF via headless Edge/Chrome.", "Also export a PDF?", kind=bool, group=RUN)
 REFRESH = Setting(
     "--refresh",

@@ -115,14 +115,18 @@ def run(gpx: Path, cfg: dict[str, Any], *, out: Path | None = None, pdf: bool = 
     """Build the road book of `gpx` with the settings `cfg`, write its HTML and its booklet's, and their PDFs if asked
     for.
 
-    Raises GpxError for a file that is no GPX the road book can use, ValueError for settings it can't read (see
-    Settings.of). A PDF that can't be written is not an error: the HTML is there all the same, and the Result says
-    why.
+    An `out` named .pdf asks for the PDF: the HTML it is printed from goes next to it.
+
+    Raises GpxError for a file that is no GPX the road book can use, SettingsError for settings it can't read (see
+    Settings.of), OSError for an `out` that can't be written. A PDF that can't be written is not an error: the HTML
+    is there all the same, and the Result says why.
     """
     settings = Settings.of(cfg)
     with _warnings() as warnings, language(settings.render.language):
         book = build(gpx, settings)
-        out = out or default_out(gpx)
+        out = (out or default_out(gpx)).expanduser()  # a ~ typed at a prompt, or in a window
+        if out.suffix.lower() == ".pdf":
+            out, pdf = out.with_suffix(".html"), True
         out.write_text(render_html(book, settings), encoding="utf-8")
         result = Result(book, out)
         if (booklet := render_booklet(book, settings)) is not None:

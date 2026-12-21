@@ -569,3 +569,27 @@ def test_the_browser_prints_a_pdf(tmp_path: Path) -> None:
     page.write_text("<p>km 12.3</p>", encoding="utf-8")
     html_to_pdf(page, pdf)
     assert pdf.read_bytes().startswith(b"%PDF")
+
+
+def test_a_pdf_the_browser_did_not_write_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    page, pdf = tmp_path / "rb.html", tmp_path / "rb.pdf"
+    page.write_text("<p>new</p>", encoding="utf-8")
+    pdf.write_bytes(b"old")
+    monkeypatch.setattr("roadbook.render._find_browser", lambda: "chrome")
+    monkeypatch.setattr("subprocess.run", lambda *_args, **_kwargs: None)  # exits 0, as Chrome does
+    with pytest.raises(RuntimeError, match=r"chrome wrote no rb\.pdf"):
+        html_to_pdf(page, pdf)
+    assert pdf.read_bytes() == b"old"
+
+
+def test_a_pdf_that_can_t_be_put_in_place_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def prints(args: list[str], **_kwargs: object) -> None:
+        Path(args[4].removeprefix("--print-to-pdf=")).write_bytes(b"%PDF")
+
+    page, blocked = tmp_path / "rb.html", tmp_path / "rb.pdf"
+    blocked.mkdir()
+    monkeypatch.setattr("roadbook.render._find_browser", lambda: "chrome")
+    monkeypatch.setattr("subprocess.run", prints)
+    with pytest.raises(OSError, match=r"rb"):
+        html_to_pdf(page, blocked)
+    assert list(tmp_path.iterdir()) == [blocked]  # nothing left behind
