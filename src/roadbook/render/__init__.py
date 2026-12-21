@@ -186,9 +186,15 @@ def _find_browser() -> str | None:
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        # macOS puts no app on the PATH; a user without admin rights has theirs in ~/Applications
+        *(
+            folder / f"{name}.app" / "Contents" / "MacOS" / name
+            for folder in (Path("/Applications"), Path.home() / "Applications")
+            for name in ("Google Chrome", "Microsoft Edge", "Chromium")
+        ),
     ):
         if Path(p).exists():
-            return p
+            return str(p)
     return None
 
 
