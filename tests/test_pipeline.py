@@ -14,7 +14,7 @@ from roadbook.kinds import KINDS
 from roadbook.model import Climb, Glyph, Item, Poi, Roadbook, Stop, Track
 from roadbook.pois import classify, cluster, emoji_counts
 from roadbook.profile import Profile, turning_points
-from roadbook.render import _find_browser, render_html
+from roadbook.render import _find_browser, html_to_pdf, render_html
 from roadbook.render.strips import COUNT_W, DIGIT_W, EMOJI_W, MAIN_H, SUB_H, RowLayout, _row, _wrap, km_col
 from roadbook.snap import Snapper
 
@@ -526,3 +526,24 @@ def test_summit_rows_can_close_every_climb() -> None:
     assert row.emojis == [Glyph("🔝")]
     assert row.label == f"{bare.ele:.0f} m"
     assert '<div class="row summit"' in render_html(book, Settings.of(cfg))
+
+
+@pytest.mark.parametrize("name", ["Google Chrome", "Microsoft Edge"])
+def test_a_mac_s_browser_is_found_in_its_applications(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = tmp_path / "Applications" / f"{name}.app" / "Contents" / "MacOS" / name
+    app.parent.mkdir(parents=True)
+    app.touch()
+    monkeypatch.setattr("roadbook.render.shutil.which", lambda _name: None)  # no app is on a Mac's PATH
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(Path, "exists", lambda p: p.is_relative_to(tmp_path) and p.is_file())  # not this computer's
+    assert _find_browser() == str(app)
+
+
+@pytest.mark.skipif(_find_browser() is None, reason="no Edge/Chrome to print with")
+def test_the_browser_prints_a_pdf(tmp_path: Path) -> None:
+    page, pdf = tmp_path / "page.html", tmp_path / "page.pdf"
+    page.write_text("<p>km 12.3</p>", encoding="utf-8")
+    html_to_pdf(page, pdf)
+    assert pdf.read_bytes().startswith(b"%PDF")
