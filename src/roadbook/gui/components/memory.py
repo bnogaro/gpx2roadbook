@@ -23,7 +23,7 @@ SHARED = "roadbook.toml"  # the name offered for a file to share
 class Memory:
     """The settings menu, and the timers that restore the last settings once, then save them whenever they change."""
 
-    def __init__(self, form: Form, language: Language, on_apply: Callable[[], Any]) -> None:
+    def __init__(self, form: Form, language: Language, on_apply: Callable[[], Any], *, remote: bool = False) -> None:
         self.form = form
         self.language = language
         self.on_apply = on_apply  # the parts the bindings don't reach, rebuilt: the breaks and checkpoints
@@ -42,7 +42,8 @@ class Memory:
                     language, "lang", backward=lambda lang: translate("Save as config file…", lang)
                 )
         ui.timer(0, self.restore, once=True)  # once the page is up, so a notice can show
-        ui.timer(1.0, self.save)
+        if not remote:  # a device on the network starts from this computer's settings, and leaves them as they are
+            ui.timer(1.0, self.save)
 
     async def restore(self) -> None:
         try:

@@ -36,6 +36,7 @@
 "Road book PDF" = "PDF du roadbook"
 "Save as config file…" = "Enregistrer en fichier de configuration…"
 "Saved {file}: roadbook --config {name} takes the same settings" = "{file} enregistré : roadbook --config {name} reprend les mêmes réglages"
+"Road book not made: {error}" = "Roadbook non créé : {error}"
 "Settings" = "Réglages"
 "Settings back to the defaults" = "Réglages par défaut rétablis"
 "Settings not remembered: {error}" = "Réglages non mémorisés : {error}"
