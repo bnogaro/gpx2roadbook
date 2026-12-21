@@ -44,6 +44,28 @@ def test_profile_gain_loss_on_a_ramp() -> None:
     assert p.loss(0, 5) == pytest.approx(0, abs=1)
 
 
+@pytest.mark.parametrize("length", [5000.0, 5011.0])  # a whole number of steps, or not
+def test_the_profile_ends_at_the_finish(length: float) -> None:
+    d = np.linspace(0, length, 101)
+    p = Profile(_track(d, d * 0.05), step_m=25, smooth_m=100, swing_m=3)
+    assert p.x[-1] == length
+    assert (np.diff(p.x) > 0).all()
+
+
+def test_a_climb_up_to_the_finish_tops_out_before_it(tmp_path: Path) -> None:
+    points = "".join(f'<trkpt lat="{45 + i * 0.0005:.4f}" lon="5"><ele>{200 + i * 3}</ele></trkpt>' for i in range(200))
+    gpx = tmp_path / "uphill.gpx"
+    gpx.write_text(
+        f'<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>{points}</trkseg></trk></gpx>',
+        encoding="utf-8",
+    )
+    cfg = load_config()
+    cfg["climbs"]["summit_rows"] = True
+    items = api.preview(gpx, cfg).book.items
+    assert [it.kind for it in items] == ["start", "climb", "summit", "finish"]
+    assert items[2].dist_to_next == 0
+
+
 def test_profile_ele_range_spans_the_stretch_or_falls_back_to_its_start() -> None:
     d = np.arange(0, 5001, 50.0)
     p = Profile(_track(d, d * 0.05), step_m=25, smooth_m=100, swing_m=3)

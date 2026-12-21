@@ -35,7 +35,8 @@ class Profile:
 
     def __init__(self, track: Track, step_m: float = 25, smooth_m: float = 200, swing_m: float = 3) -> None:
         self.step = step_m
-        self.x = np.arange(0, track.dist[-1] + step_m, step_m)
+        # up to the finish and no further, so its last step is a shorter one: a climb up to the finish ends there
+        self.x = np.append(np.arange(0, track.dist[-1], step_m), track.dist[-1])
         raw = np.interp(self.x, track.dist, track.ele)
         med = np.median(sliding_window_view(np.pad(raw, 2, mode="edge"), 5), axis=1)
         k = max(1, round(smooth_m / step_m)) | 1
