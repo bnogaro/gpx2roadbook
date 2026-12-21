@@ -173,7 +173,7 @@ class JsonCache:
     def get(self, key: str) -> tuple[bool, Any]:
         """(known, answer): known is False when `key` was never looked up, or too long ago."""
         entry = self.entries.get(key)
-        if entry is None or (self.oldest and dt.datetime.fromisoformat(entry["at"]) < self.oldest):
+        if entry is None or (self.oldest and dt.datetime.fromisoformat(entry["at"]).astimezone(dt.UTC) < self.oldest):
             return False, None
         return True, entry[self.field]
 
