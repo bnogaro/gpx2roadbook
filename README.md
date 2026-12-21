@@ -133,7 +133,7 @@ Either way, cut the strips along the dashed lines. The booklet prints double-sid
 | `--width MM`, `--length MM` | Size of each strip: the short side (default 35 for `strip`, 16 for `line`) and the long side (default 200). |
 | `--page A4` | Paper size, e.g. `A4`, `A5`, `Letter`. |
 | `--lang fr` | The road book's and booklet's language: `en` (default) or `fr`. |
-| `--checkpoint-every KM` | Add a checkpoint row every N km (🚩 `CP1 · 120 to go`). |
+| `--checkpoint-every KM` | Add a checkpoint row every N km: 🚩 `CP1`, and under it `120 km to go`. |
 | `--checkpoint KM:LABEL` | Add one checkpoint, e.g. `--checkpoint 87.5:Lunch`. Repeat it for more. |
 | `--categories water,bakery,toilets` | Keep only these POI categories. The names are the `[categories.*]` sections of `default.toml`. |
 | `--min-climb M` | Only count ascents gaining at least this many metres as climbs (default 80). Lower it to see smaller rises. |
@@ -171,7 +171,7 @@ roadbook --help
 
 ### Language
 
-The road book speaks English by default, or French with `--lang fr` (`language = "fr"` under `[render]` in a `--config` file, or the language field in the window). It sets every word printed: the strips (`CP1 · 120 restants`), the reference sheet, the climb pages, the map page and the booklet. Dates follow it (`dim. 11 oct. 2026`), and numbers keep their decimal point (`4.3 km`). Names from OpenStreetMap stay as OpenStreetMap has them, and the map credits its sources in English.
+The road book speaks English by default, or French with `--lang fr` (`language = "fr"` under `[render]` in a `--config` file, or the language field in the window). It sets every word printed: the strips (`120 km restants`), the reference sheet, the climb pages, the map page and the booklet. Dates follow it (`dim. 11 oct. 2026`), and numbers keep their decimal point (`4.3 km`). Names from OpenStreetMap stay as OpenStreetMap has them, and the map credits its sources in English.
 
 The window has a language of its own, switched by its EN / FR button and remembered, whatever the road book's.
 
