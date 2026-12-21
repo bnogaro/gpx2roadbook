@@ -4,6 +4,7 @@ import logging
 import os
 import time
 import urllib.error
+from http.client import IncompleteRead
 from pathlib import Path
 from typing import Self
 
@@ -189,6 +190,7 @@ def test_get_tile_names_the_tool_and_says_which_copy_it_has(
         (urllib.error.HTTPError("u", 304, "Not Modified", email.message.Message(), io.BytesIO()), (None, {})),
         (urllib.error.HTTPError("u", 404, "Not Found", email.message.Message(), io.BytesIO()), OSError),
         (OSError("timed out"), OSError),
+        (IncompleteRead(b"half"), OSError),  # the connection cut halfway
         (_Answer(b"<html>", "text/html"), OSError),  # an error page, or a captive portal's
     ],
 )
