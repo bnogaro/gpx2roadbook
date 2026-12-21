@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gui = ["nicegui[native]>=3.18"]  # roadbook-gui: a window to set the options and make the road book
+gui = ["nicegui[native]>=4.2"]  # roadbook-gui: a window to set the options and make the road book
 
 [project.urls]
 Homepage = "https://github.com/bnogaro/gpx2roadbook"
