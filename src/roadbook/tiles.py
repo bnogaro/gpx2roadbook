@@ -24,6 +24,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from http import HTTPStatus
+from http.client import HTTPException
 from typing import TYPE_CHECKING
 
 from .osm import USER_AGENT, Report, cache_path, one_by_one, wire
@@ -142,6 +143,9 @@ def get_tile(url: str, etag: str | None, since: float | None) -> tuple[bytes | N
     except OSError as exc:
         wire.debug("failed after %.1f s: %s", time.perf_counter() - start, exc)
         raise
+    except HTTPException as exc:  # the connection cut halfway through the image: no OSError, for http.client
+        wire.debug("cut short after %.1f s: %s", time.perf_counter() - start, exc)
+        raise OSError(exc) from exc
     kind = headers.get("content-type", "")
     wire.debug("%s, %.1f kB in %.1f s", kind, len(image) / 1000, time.perf_counter() - start)
     if not kind.startswith("image/"):  # an error page, or a captive portal's

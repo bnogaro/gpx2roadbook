@@ -1,4 +1,5 @@
 import logging
+from http.client import IncompleteRead
 from pathlib import Path
 from typing import Any, Self
 
@@ -121,3 +122,62 @@ def test_a_request_that_fails_is_logged_too(monkeypatch: pytest.MonkeyPatch, cap
         http("https://nominatim.example/reverse?lat=1", None)
     assert caplog.messages[0] == "GET https://nominatim.example/reverse?lat=1"
     assert "failed after" in caplog.messages[1]
+
+
+class _CutShort(_Answer):
+    """An answer whose connection is cut halfway."""
+
+    def read(self) -> bytes:
+        half = b'{"elem'
+        raise IncompleteRead(half, 100)
+
+
+def test_an_answer_cut_short_counts_as_no_answer(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_args, **_kwargs: _CutShort())
+    caplog.set_level(logging.DEBUG, logger="roadbook.http")
+    with pytest.raises(OSError, match="IncompleteRead"):
+        http("https://nominatim.example/reverse?lat=1", None)
+    assert "cut short after" in caplog.messages[1]
+    with pytest.raises(OSError, match="IncompleteRead"):  # not a crash: the lookup goes on without it
+        overpass("q", http, lambda e: e)
+
+
+def test_two_runs_at_once_keep_each_other_s_answers(tmp_path: Path) -> None:
+    path = tmp_path / "c.json"
+    first, second = JsonCache(path, 1, 30), JsonCache(path, 1, 30)
+    first.put("a", 1)
+    first.put("both", "first")
+    second.put("b", 2)
+    second.put("both", "second")
+    first.save()
+    second.save()
+    kept = JsonCache(path, 1, 30)
+    assert [kept.get(k) for k in ("a", "b", "both")] == [(True, 1), (True, 2), (True, "second")]
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_a_save_that_fails_leaves_the_last_file_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "c.json"
+    cache = JsonCache(path, 1, 30)
+    cache.put("a", 1)
+    cache.save()
+
+    def full(self: Path, *_args: object, **_kwargs: object) -> None:
+        self.write_bytes(b'{"vers')  # the disk fills up halfway
+        msg = "no space left"
+        raise OSError(msg)
+
+    monkeypatch.setattr(Path, "write_text", full)
+    cache.put("b", 2)
+    cache.save()
+    assert JsonCache(path, 1, 30).get("a") == (True, 1)
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"version": 1}', '{"version": 1, "entries": 3}'])
+def test_a_broken_cache_file_starts_empty(text: str, tmp_path: Path) -> None:
+    path = tmp_path / "c.json"
+    path.write_text(text, encoding="utf-8")
+    assert JsonCache(path, 1, 30).entries == {}

@@ -3,14 +3,18 @@ report of what was found."""
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 import logging
 import math
+import os
+import threading
 import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from http.client import HTTPException
 from importlib.metadata import version
 from typing import TYPE_CHECKING, Any
 
@@ -31,7 +35,7 @@ NOMINATIM = "https://nominatim.openstreetmap.org"  # its /search and /reverse
 NOMINATIM_EVERY_S = 1.1  # its usage policy: at most one request per second
 NOMINATIM_GIVE_UP = 3  # consecutive failures
 # the main Overpass server, then a mirror: the public servers are often overloaded
-OVERPASS = ("https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter")
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 M_PER_DEG = 111_320  # metres in a degree of latitude, or of longitude on the equator
 # what reading an answer raises when it is not what was asked for: an error page, a list for an object
 _UNREADABLE = (ValueError, KeyError, TypeError, AttributeError)
@@ -79,7 +83,8 @@ def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def http(url: str, data: dict[str, str] | None) -> Any:  # noqa: ANN401  parsed JSON
-    """GET `url`, or POST `data` as a form; raises OSError (URLError, timeouts) or ValueError (bad JSON)."""
+    """GET `url`, or POST `data` as a form; raises OSError (URLError, timeouts, an answer cut short) or ValueError (bad
+    JSON)."""
     body = urllib.parse.urlencode(data).encode() if data is not None else None
     req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT})  # noqa: S310  fixed https URLs
     wire.debug("%s %s%s", "POST" if body else "GET", url, f", {len(body)} bytes" if body else "")
@@ -90,6 +95,9 @@ def http(url: str, data: dict[str, str] | None) -> Any:  # noqa: ANN401  parsed 
     except OSError as exc:
         wire.debug("failed after %.1f s: %s", time.perf_counter() - start, exc)
         raise
+    except HTTPException as exc:  # the connection cut halfway through the answer: no OSError, for http.client
+        wire.debug("cut short after %.1f s: %s", time.perf_counter() - start, exc)
+        raise OSError(exc) from exc
     wire.debug("%s, %.1f kB in %.1f s", resp.status, len(raw) / 1000, time.perf_counter() - start)
     return json.loads(raw)
 
@@ -168,13 +176,17 @@ class JsonCache:
         self.version = version
         self.field = field  # the entry key the answer is stored under
         self.oldest = None if max_age_days is None else dt.datetime.now(dt.UTC) - dt.timedelta(days=max_age_days)
-        self.changed = False  # nothing to write back until an answer is put
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            self.entries: dict[str, Any] = data["entries"] if data.get("version") == version else {}
-        except (OSError, ValueError, KeyError):
-            self.entries = {}
+        self.put_here: dict[str, Any] = {}  # this run's own answers: nothing to write back until there is one
+        self.entries = self._read()
         log.debug("Cache %s: %d answers", path, len(self.entries))
+
+    def _read(self) -> dict[str, Any]:
+        """The file's entries; none without a file, or for one that is broken or of another version."""
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            return dict(data["entries"]) if data["version"] == self.version else {}
+        except (OSError, *_UNREADABLE):
+            return {}
 
     def get(self, key: str) -> tuple[bool, Any]:
         """(known, answer): known is False when `key` was never looked up, or too long ago."""
@@ -184,16 +196,25 @@ class JsonCache:
         return True, entry[self.field]
 
     def put(self, key: str, answer: Any) -> None:  # noqa: ANN401  any JSON value
-        self.entries[key] = {"at": dt.datetime.now(dt.UTC).isoformat(), self.field: answer}
-        self.changed = True
+        self.entries[key] = self.put_here[key] = {"at": dt.datetime.now(dt.UTC).isoformat(), self.field: answer}
 
     def save(self) -> None:
-        if not self.changed:
+        """Add this run's answers to the file, keeping those another run saved since this one read it.
+
+        Written whole, then put in place: a run stopped halfway leaves the last file as it was.
+        """
+        if not self.put_here:
             return  # all from the cache, or nothing answered: the file has nothing new to keep
+        self.entries |= self._read() | self.put_here
+        # a name of its own: two runs saving at once must not write into the same file
+        part = self.path.with_name(f"{self.path.name}.{os.getpid()}-{threading.get_ident()}.part")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps({"version": self.version, "entries": self.entries}), encoding="utf-8")
+            part.write_text(json.dumps({"version": self.version, "entries": self.entries}), encoding="utf-8")
+            part.replace(self.path)
         except OSError as exc:  # a cache that cannot be written only costs a slower next run
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
             log.info("Cache %s not saved: %s", self.path, exc)
         else:
             log.debug("Cache %s: %d answers saved", self.path, len(self.entries))
