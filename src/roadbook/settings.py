@@ -150,7 +150,7 @@ def _date_label(cfg: Config) -> str:
 
 LAYOUT = Setting(
     "--layout",
-    "strip: vertical, top tube. line: one horizontal ribbon of tokens.",
+    "strip (default): vertical, top tube. line: one horizontal ribbon of tokens.",
     "Layout",
     "render",
     "layout",
