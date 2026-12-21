@@ -10,7 +10,7 @@ Default label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `read
 
 ### Domain docs
 
-Single-context layout (`CONTEXT.md` + `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+Single-context layout (`CONTEXT.md` + `docs/adr/` at the repo root; neither exists yet, they come with the first term or decision to record). See `docs/agents/domain.md`.
 
 ## Commands
 
@@ -18,7 +18,7 @@ Single-context layout (`CONTEXT.md` + `docs/adr/` at the repo root). See `docs/a
 make dev        # uv sync --all-groups --all-extras + prek hooks
 make lint       # ruff format --check, ruff check (every rule), ty check src/ tests/
 make format
-make test       # pytest, coverage ≥ 80%
+make test       # pytest, coverage ≥ 95%
 make app        # downloadable app via PyInstaller (scripts/build_app.py), ZIP=1 to zip
 make release    # opens the "bump: …" PR; merging it publishes to PyPI (DRY_RUN=1 for local only)
 ```
