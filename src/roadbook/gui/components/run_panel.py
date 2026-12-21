@@ -162,6 +162,10 @@ class RunPanel:
         except GpxError as exc:
             ui.notify(str(exc), type="negative", multi_line=True)
             return
+        except (OSError, ValueError) as exc:  # an output that can't be written there; a setting half typed
+            message = translate("Road book not made: {error}", self.language.lang, error=exc)
+            ui.notify(message, type="negative", multi_line=True)
+            return
         finally:
             logger.removeHandler(self.queue)
             logger.setLevel(level)

@@ -21,6 +21,7 @@ import roadbook.gui
 import roadbook.gui.app
 from roadbook.api import Preview
 from roadbook.config import load_config
+from roadbook.gui.components.memory import Memory
 from roadbook.gui.components.preview import framed, notes, widest
 from roadbook.gui.models import memory
 from roadbook.gui.models.form import Form, Row
@@ -39,6 +40,20 @@ def remembered(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     file = tmp_path / "config" / "gui.toml"
     monkeypatch.setattr(memory, "path", lambda: file)
     return file
+
+
+@pytest.fixture
+def restored(monkeypatch: pytest.MonkeyPatch) -> asyncio.Event:
+    """Set once a window has looked for the last settings, a moment after it opens."""
+    done = asyncio.Event()
+    restore = Memory.restore
+
+    async def then_say(self: Memory) -> None:
+        await restore(self)
+        done.set()
+
+    monkeypatch.setattr(Memory, "restore", then_say)
+    return done
 
 
 @pytest.fixture
@@ -232,6 +247,40 @@ async def test_a_device_on_the_network_uploads_and_downloads_and_gets_no_path(ph
     assert response.content.startswith(b"<!doctype html>")
 
 
+async def test_a_device_on_the_network_leaves_this_computer_s_settings_as_they_are(
+    phone: User, remembered: Path
+) -> None:
+    _write(remembered, '[render]\npage = "A5"\n')
+    await phone.open("/")
+    await _shows(phone, "page", "A5")  # where it starts from
+    _pick(phone, "page", "A3")
+    _switch(phone, "fr")
+    await phone.should_see("Réglages avancés")
+    await asyncio.sleep(1.5)  # a window of this computer saves within a second
+    assert _read(remembered) == {"render": {"page": "A5"}}
+    assert not await asyncio.to_thread(memory.language_path().exists)
+
+
+@pytest.mark.skipif(not FLAT.exists(), reason="sample GPX not present")
+async def test_an_output_that_can_t_be_written_is_said(user: User, tmp_path: Path) -> None:
+    gpx = tmp_path / "ride.gpx"
+    shutil.copy(FLAT, gpx)
+    await user.open("/")
+    user.find(marker="gpx").type(str(gpx))
+    _pick(user, "out", str(tmp_path / "nowhere" / "ride.html"))
+    user.find(marker="make").click()
+    await user.should_see("Road book not made", retries=50)
+    await user.should_not_see(marker="wrote")
+
+
+def test_the_same_command_says_the_road_book_s_language() -> None:
+    form = Form()
+    form.choose(Path("ride.gpx"))
+    assert "--lang" not in form.command()
+    form.cfg["render"]["language"] = "fr"
+    assert "--lang fr" in form.command()
+
+
 def test_the_form_hands_its_rows_and_refresh_to_the_run() -> None:
     form = Form()
     form.choose(Path("ride.gpx"))
@@ -389,16 +438,18 @@ async def _remembered_language(remembered: Path, lang: str) -> None:
     raise AssertionError(file)
 
 
-async def test_on_a_first_launch_a_french_window_makes_a_french_road_book(user: User, remembered: Path) -> None:
+async def test_on_a_first_launch_a_french_window_makes_a_french_road_book(
+    user: User, remembered: Path, restored: asyncio.Event
+) -> None:
     await user.open("/")
     await user.should_see("Advanced settings")
-    await asyncio.sleep(0.1)  # the last settings looked for, and none found
+    await asyncio.wait_for(restored.wait(), 10)  # the last settings looked for, and none found
     _switch(user, "fr")
     assert await _saved(remembered, lambda cfg: cfg.get("render", {}).get("language") == "fr")
     _switch(user, "en")
     await _remembered_language(remembered, "en")
     await user.open("/")  # not a first launch any more: the two languages are each their own
-    await asyncio.sleep(0.1)
+    await _shows(user, "lang", "fr")  # the last settings are back: else they would come over what is picked below
     _switch(user, "fr")
     _pick(user, "lang", "en")
     await _remembered_language(remembered, "fr")
@@ -414,6 +465,15 @@ def _switch(user: User, lang: str) -> None:
 
 def _value(user: User, marker: str) -> Any:  # noqa: ANN401  a field's value
     return next(iter(user.find(marker=marker).elements)).value  # ty: ignore[missing-attribute]
+
+
+async def _shows(user: User, marker: str, value: object) -> None:
+    """Wait for a field to show `value`: the last settings reach the fields a moment after the window opens."""
+    for _ in range(100):
+        if _value(user, marker) == value:
+            return
+        await asyncio.sleep(0.1)
+    raise AssertionError(_value(user, marker))
 
 
 async def _saved(file: Path, done: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:

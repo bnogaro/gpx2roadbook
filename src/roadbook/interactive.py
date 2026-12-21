@@ -216,7 +216,7 @@ def command(gpx: Path, out: Path, *, pdf: bool, cfg: dict[str, Any], base: dict[
         args += ["--config", str(config)]
     if cfg["render"]["layout"] != base["render"]["layout"]:
         args += ["--layout", cfg["render"]["layout"]]
-    for s in COMMON + ADVANCED:
+    for s in [st.LANGUAGE, *COMMON, *ADVANCED]:  # the language comes from --lang: no prompt asks it
         value = s.get(cfg)
         if value == s.get(base):
             continue

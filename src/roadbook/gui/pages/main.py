@@ -94,8 +94,8 @@ async def page(*, lan: bool = False) -> None:
             PreviewPanel(form, language)
     with header:
         ui.space()
-        LanguageSwitch(language, form, first=lambda: remembered is None and settings.fresh)
-        settings = Memory(form, language, on_apply=lambda: [rows.show.refresh() for rows in lists])
+        LanguageSwitch(language, form, first=lambda: remembered is None and settings.fresh, remote=remote)
+        settings = Memory(form, language, on_apply=lambda: [rows.show.refresh() for rows in lists], remote=remote)
 
 
 def is_here(ip: str) -> bool:

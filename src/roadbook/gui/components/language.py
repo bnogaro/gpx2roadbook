@@ -27,8 +27,9 @@ class LanguageSwitch:
     switching the window to French makes the road book French too.
     """
 
-    def __init__(self, language: Language, form: Form, *, first: Callable[[], bool]) -> None:
+    def __init__(self, language: Language, form: Form, *, first: Callable[[], bool], remote: bool = False) -> None:
         self.form = form
+        self.remote = remote  # a device on the network: its language is not this computer's to remember
         self.first = first  # whether this is a first launch: no window language, no settings remembered
         toggle = ui.toggle({lang: lang.upper() for lang in LANGUAGES}, value=language.lang, on_change=self.switch)
         toggle.bind_value(language, "lang").props(
@@ -39,6 +40,8 @@ class LanguageSwitch:
     async def switch(self, e: ValueChangeEventArguments) -> None:
         if e.value == "fr" and self.first():
             st.LANGUAGE.set(self.form.cfg, "fr")
+        if self.remote:
+            return
         try:
             await run.io_bound(memory.write, memory.language_path(), memory.language_toml(e.value))
         except OSError as exc:
