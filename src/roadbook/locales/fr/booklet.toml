@@ -33,6 +33,7 @@
 "fastfood" = "restauration rapide"
 "grocery" = "épicerie"
 "fuel" = "station-service"
+"cash" = "distributeur de billets"
 "vending" = "distributeur"
 "icecream" = "glacier"
 "lodging" = "hébergement"

@@ -149,6 +149,10 @@ match = ["epicerie", "supermarche", "supermarket", "convenience", "magasin", "su
 emoji = "⛽"
 match = ["station-service", "station service", "fuel", "gas station"]
 
+[categories.cash]    # before vending: a "distributeur automatique de billets" sells nothing to eat
+emoji = "🏧"
+match = ["distributeur de billets", "distributeur automatique de billets", "atm", "cash machine", "cash dispenser", "dab"]
+
 [categories.vending]
 emoji = "🥤"
 match = ["distributeur", "vending"]

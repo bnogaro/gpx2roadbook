@@ -61,6 +61,7 @@ def category_name(kind: str) -> str:
         "fastfood": _("fastfood"),
         "grocery": _("grocery"),
         "fuel": _("fuel"),
+        "cash": _("cash"),
         "vending": _("vending"),
         "icecream": _("icecream"),
         "lodging": _("lodging"),
