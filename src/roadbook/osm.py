@@ -98,12 +98,18 @@ def overpass[T](query: str, http: Http, parse: Callable[[dict[str, Any]], T | No
     """What `parse` makes of the elements Overpass finds for `query`, leaving out the ones it makes nothing of.
 
     The first server that answers does; raises OSError if none does, or none answers what `parse` can read.
+
+    A query that runs out of time or memory still answers 200, with what it found until then, often nothing, and a
+    `remark` saying so: no answer either, or its gaps would be cached as "OSM has nothing".
     """
     wire.debug("Overpass query: %s", query)
     error: Exception | None = None
     for url in OVERPASS:
         try:
-            return [found for e in http(url, {"data": query})["elements"] if (found := parse(e)) is not None]
+            answer = http(url, {"data": query})
+            if "error" in (remark := str(answer.get("remark", ""))):
+                raise OSError(remark)  # noqa: TRY301  as a server that is down: on to the next
+            return [found for e in answer["elements"] if (found := parse(e)) is not None]
         except (OSError, *_UNREADABLE) as exc:
             log.info("Overpass: %s did not answer: %s", urllib.parse.urlsplit(url).hostname, exc)
             error = exc

@@ -4,7 +4,17 @@ from typing import Any, Self
 
 import pytest
 
-from roadbook.osm import NOMINATIM, NOMINATIM_EVERY_S, NOMINATIM_GIVE_UP, JsonCache, http, nominatim, one_by_one
+from roadbook.osm import (
+    NOMINATIM,
+    NOMINATIM_EVERY_S,
+    NOMINATIM_GIVE_UP,
+    OVERPASS,
+    JsonCache,
+    http,
+    nominatim,
+    one_by_one,
+    overpass,
+)
 
 
 def test_the_cache_file_is_only_written_with_new_answers(tmp_path: Path) -> None:
@@ -54,6 +64,24 @@ def test_nominatim_waits_before_every_request() -> None:
 def test_an_answer_that_cannot_be_read_counts_as_no_answer(answer: object) -> None:
     with pytest.raises(OSError, match=r"."):
         nominatim("reverse", {}, lambda _u, _d: answer, lambda _s: None, lambda r: r["address"]["town"])
+
+
+TIMED_OUT = {"elements": [{"id": 1}], "remark": 'runtime error: Query timed out in "query" at line 1 after 50 seconds.'}
+
+
+def test_an_overpass_query_that_timed_out_is_asked_of_the_mirror() -> None:
+    answers = {OVERPASS[0]: TIMED_OUT, OVERPASS[1]: {"elements": [{"id": 1}, {"id": 2}]}}
+    assert overpass("q", lambda url, _data: answers[url], lambda e: e["id"]) == [1, 2]  # all of it, not the part
+
+
+def test_an_overpass_query_that_timed_out_everywhere_is_no_answer() -> None:
+    with pytest.raises(OSError, match="timed out"):
+        overpass("q", lambda _url, _data: TIMED_OUT, lambda e: e["id"])
+
+
+def test_an_overpass_remark_that_is_no_error_leaves_the_answer() -> None:
+    answer = {"elements": [{"id": 1}], "remark": "runtime remark: a note"}
+    assert overpass("q", lambda _url, _data: answer, lambda e: e["id"]) == [1]
 
 
 class _Answer:
