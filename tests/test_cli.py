@@ -1,3 +1,4 @@
+import re
 import subprocess
 from importlib.metadata import version
 from pathlib import Path
@@ -74,6 +75,38 @@ def test_an_unknown_layout_is_refused() -> None:
     cfg["render"]["layout"] = "ribbon"
     with pytest.raises(ValueError, match=r"render\.layout 'ribbon': not one of strip, line"):
         Settings.of(cfg)
+
+
+@pytest.mark.skipif(not FLAT.exists(), reason="sample GPX not present")
+@pytest.mark.parametrize(
+    ("text", "code", "says"),
+    [
+        (None, 2, "does not exist"),
+        ("[render\n", 2, "my.toml: "),
+        ("render = 3\n", 2, "render should be a table"),
+        ("[booklet]\nwater_gap_h = 'three'\n", 1, "booklet.water_gap_h should be a number, not 'three'"),
+        ("[render]\nlenght_mm = 150\n", 0, "no setting render.lenght_mm (did you mean render.length_mm?)"),
+        ("[pois]\nenabled = ['water', 'bakry']\n", 0, "No POI category 'bakry' (pois.enabled)"),
+    ],
+)
+def test_a_mistake_in_a_config_file_is_said_not_a_traceback(
+    text: str | None, code: int, says: str, tmp_path: Path
+) -> None:
+    config = tmp_path / "my.toml"
+    if text is not None:
+        config.write_text(text, encoding="utf-8")
+    result = CliRunner().invoke(app, [str(FLAT), "-o", str(tmp_path / "rb.html"), "--config", str(config)])
+    assert result.exit_code == code
+    said = re.sub(r"[\s│|]+", "", result.output)  # a usage error comes in a box, its lines cut anywhere
+    assert re.sub(r"\s+", "", says) in said
+    assert "Traceback" not in said
+
+
+@pytest.mark.skipif(not FLAT.exists(), reason="sample GPX not present")
+def test_an_output_folder_that_does_not_exist_is_said(tmp_path: Path) -> None:
+    result = CliRunner().invoke(app, [str(FLAT), "-o", str(tmp_path / "nowhere" / "rb.html")])
+    assert result.exit_code == 1
+    assert "Road book not written" in result.output
 
 
 def test_a_lookup_says_what_it_found_and_where(capsys: pytest.CaptureFixture[str]) -> None:

@@ -91,6 +91,11 @@ def _judge(stops: list[Stop], ride: Ride, profile: Profile) -> None:
                 log.debug("km %.1f %s, there %s: %s", s.km, p.name or p.type, when, v)
 
 
+def _warn_of_categories(settings: Settings) -> None:
+    for setting, name in settings.unknown_categories():
+        log.warning("No POI category %r (%s); there are: %s.", name, setting, ", ".join(settings.categories))
+
+
 def _explain_left_out(pois: list[Poi], shown: tuple[str, ...]) -> None:
     """Why the file's POIs that are not in the road book were left out: -v counts them, -vv names each."""
     left: list[tuple[str, str, Poi]] = []  # why, in a count of them; the detail for this one; the POI
@@ -161,6 +166,7 @@ def _route_map(
 def build(gpx_path: Path, settings: Settings, *, offline: bool = False) -> Roadbook:
     """The road book of `gpx_path` with the `settings`. Offline, the OpenStreetMap lookups only read their cache:
     a preview, quick and quiet on the network; their reports count what they left unasked."""
+    _warn_of_categories(settings)
     track, pois = read_gpx(gpx_path)
     log.info("Read %s: %d track points, %d waypoints", gpx_path.name, len(track.dist), len(pois))
     e = settings.elevation

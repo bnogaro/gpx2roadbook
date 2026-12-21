@@ -13,7 +13,7 @@ import typer
 
 from . import settings as st
 from .api import GpxError, lookup_line, run
-from .config import load_config
+from .config import SettingsError, load_config, read_config, strays
 from .interactive import ask, command
 from .opening import parse_break
 
@@ -279,7 +279,9 @@ def main(  # noqa: PLR0913, PLR0917  one parameter per CLI option, as Typer expe
         bool,
         typer.Option(*st.PDF.decls, help=st.PDF.help),
     ] = False,
-    config: Annotated[Path | None, typer.Option(help="TOML file overriding default.toml.")] = None,
+    config: Annotated[
+        Path | None, typer.Option(exists=True, dir_okay=False, help="TOML file overriding default.toml.")
+    ] = None,
     interactive: Annotated[  # noqa: FBT002  a -i flag
         bool,
         typer.Option(
@@ -303,7 +305,7 @@ def main(  # noqa: PLR0913, PLR0917  one parameter per CLI option, as Typer expe
     started = perf_counter()
     _utf8_console()
     _log_to_stderr(verbose)
-    cfg = load_config(config)
+    cfg = _settings(config)
     if config:
         log.info("Settings: the defaults, then %s", config)
     start_date, start_time = _start(start)
@@ -367,12 +369,28 @@ def main(  # noqa: PLR0913, PLR0917  one parameter per CLI option, as Typer expe
     log.info("Done in %.1f s", perf_counter() - started)
 
 
+def _settings(config: Path | None) -> dict:
+    """The defaults, with what the --config file sets over them; a warning for each of its settings no run reads."""
+    if config is None:
+        return load_config()
+    try:
+        for stray in strays(read_config(config), load_config()):
+            log.warning("%s: no setting %s; left out.", config.name, stray)
+        return load_config(config)
+    except SettingsError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--config") from exc
+
+
 def _make(gpx: Path, cfg: dict, out: Path | None, *, pdf: bool) -> None:
-    """Run, then say what was made; exit 1 for a GPX that can't be read, or a PDF that wasn't written."""
+    """Run, then say what was made; exit 1 for a GPX or settings that can't be used, or a file
+    that wasn't written."""
     try:
         result = run(gpx, cfg, out=out, pdf=pdf)
-    except GpxError as exc:
+    except (GpxError, SettingsError) as exc:
         typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    except OSError as exc:  # no such folder, or no right to write there
+        typer.echo(f"Road book not written: {exc}", err=True)
         raise typer.Exit(1) from exc
     _summary(result.book)
     for made in (result.html, result.booklet, result.pdf, result.booklet_pdf):

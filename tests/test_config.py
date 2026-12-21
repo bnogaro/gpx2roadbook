@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from roadbook.config import Category, Settings, check, differences, dumps, load_config, upgrade
+from roadbook.config import Category, Settings, SettingsError, check, differences, dumps, load_config, strays, upgrade
 from roadbook.gui.models import memory
 
 
@@ -115,7 +115,7 @@ def test_a_setting_missing_or_of_the_wrong_kind_is_named() -> None:
         Settings.of(cfg)
     cfg = load_config()
     cfg["booklet"]["water_gap_h"] = "three"
-    with pytest.raises(ValueError, match=r"settings: could not convert string to float: 'three'"):
+    with pytest.raises(ValueError, match=r"settings: booklet\.water_gap_h should be a number, not 'three'"):
         Settings.of(cfg)
     cfg = load_config()
     cfg["ride"]["start"] = "7h30"
@@ -128,3 +128,50 @@ def test_a_setting_no_run_reads_is_left_aside_as_before() -> None:
     cfg["map"]["zoom"] = 12  # an outdated --config file: merged, not checked
     cfg["old"] = {"key": 1}
     assert Settings.of(cfg) == Settings.of(load_config())
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value", "says"),
+    [
+        ("elevation", "step_m", "25", r"elevation\.step_m should be a number, not '25'"),
+        ("stops", "gap_m", True, r"stops\.gap_m should be a number, not True"),
+        ("towns", "enabled", "yes", r"towns\.enabled should be true or false, not 'yes'"),
+        ("pois", "enabled", "water", r"pois\.enabled should be a list, not 'water'"),
+        ("hours", "kinds", [], r"hours\.kinds should be a table"),
+        ("render", "length_mm", -5, r"render\.length_mm \(--length\) -5: at least 20 mm"),
+        ("render", "width_mm", 3, r"render\.width_mm \(--width\) 3: at least 10 mm"),
+        ("climbs", "grade_colours", [[0, '#ffffff"><script>']], r"climbs\.grade_colours: .* is no colour"),
+        ("climbs", "grade_colours", [[0, "red"]], r"climbs\.grade_colours: 'red' is no colour"),
+    ],
+)
+def test_a_value_no_run_can_use_is_refused_by_name(section: str, key: str, value: object, says: str) -> None:
+    cfg = load_config()
+    cfg[section][key] = value
+    with pytest.raises(SettingsError, match=says):
+        Settings.of(cfg)
+
+
+def test_a_speed_left_blank_is_none() -> None:
+    cfg = load_config()
+    cfg["ride"]["speed_kmh"] = ""
+    assert Settings.of(cfg).ride.speed_kmh == 0
+
+
+def test_a_setting_no_run_reads_is_told_with_the_name_it_may_stand_for() -> None:
+    over = {
+        "render": {"lenght_mm": 150, "page": "A5"},
+        "old": {"key": 1},
+        "categories": {"cheese": {"emoji": "🧀", "match": ["fromagerie"], "colour": "x"}, "water": {"emoji": "💧"}},
+        "hours": {"kinds": {"cheese": ["shop=cheese"]}},
+    }
+    assert strays(over, load_config()) == [
+        "render.lenght_mm (did you mean render.length_mm?)",
+        "old",
+        "categories.cheese.colour",
+    ]
+    for wrong, says in (
+        ({"render": 3}, "render should be a table"),
+        ({"map": {"style": {}}}, "map.style should be no"),
+    ):
+        with pytest.raises(SettingsError, match=says):
+            strays(wrong, load_config())

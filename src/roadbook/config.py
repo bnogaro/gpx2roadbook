@@ -7,6 +7,7 @@ reads it once, through `Settings.of`: one frozen dataclass per table, its values
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import re
 import tomllib
 from dataclasses import dataclass, fields
@@ -23,7 +24,13 @@ if TYPE_CHECKING:
 BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 ESCAPES = {'"': '\\"', "\\": "\\\\"}
 LAYOUTS = ("strip", "line")  # render.LAYOUT_WIDTH's
+MIN_LENGTH_MM, MIN_WIDTH_MM = 20, 10  # a strip any smaller has no room for a row
+COLOUR = re.compile(r"#[0-9a-fA-F]{6}")  # written into the pages as it is: nothing else may pass
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+class SettingsError(ValueError):
+    """Settings a run can't use: a --config file that is no TOML, or a value that is not of its kind."""
 
 
 def merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
@@ -40,8 +47,40 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
     default = resources.files("roadbook").joinpath("default.toml")
     cfg = tomllib.loads(default.read_text(encoding="utf-8"))
     if path is not None:
-        merge(cfg, upgrade(tomllib.loads(path.read_text(encoding="utf-8"))))
+        merge(cfg, read_config(path))
     return cfg
+
+
+def read_config(path: Path) -> dict[str, Any]:
+    """What a --config file sets; raises SettingsError, naming the file, if it can't be read."""
+    try:
+        return upgrade(tomllib.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:  # no TOML, or no UTF-8
+        msg = f"{path}: {exc}"
+        raise SettingsError(msg) from exc
+
+
+def strays(over: dict[str, Any], base: dict[str, Any], where: str = "") -> list[str]:
+    """What a --config file sets that no run reads: a misspelt setting, or one of an older version, each said with the
+    name it may stand for. Raises SettingsError for a table where a value goes, or the other way round.
+
+    A category of the rider's own is none, nor the kinds of place it matches.
+    """
+    out: list[str] = []
+    for key, value in over.items():
+        name = f"{where}{key}"
+        if key not in base:
+            if where == "categories.":
+                out += strays(value, {"emoji": "", "match": []}, f"{name}.") if isinstance(value, dict) else [name]
+            elif where != "hours.kinds.":
+                near = difflib.get_close_matches(key, base, n=1)
+                out.append(f"{name} (did you mean {where}{near[0]}?)" if near else name)
+        elif isinstance(value, dict) != isinstance(base[key], dict):
+            msg = f"{name} should be a table" if isinstance(base[key], dict) else f"{name} should be no table"
+            raise SettingsError(msg)
+        elif isinstance(value, dict):
+            out += strays(value, base[key], f"{name}.")
+    return out
 
 
 def upgrade(over: dict[str, Any]) -> dict[str, Any]:
@@ -164,6 +203,10 @@ class ClimbsSettings:
 
     @classmethod
     def of(cls, table: dict[str, Any]) -> Self:
+        for _grade, colour in table["grade_colours"]:
+            if not COLOUR.fullmatch(str(colour)):
+                msg = f"climbs.grade_colours: {colour!r} is no colour like #f59e0b"
+                raise ValueError(msg)
         return cls(
             **_with(
                 table,
@@ -374,6 +417,12 @@ class RenderSettings:
         if table["layout"] not in LAYOUTS:
             msg = f"render.layout {table['layout']!r}: not one of {', '.join(LAYOUTS)}"
             raise ValueError(msg)
+        if table["length_mm"] < MIN_LENGTH_MM:
+            msg = f"render.length_mm (--length) {table['length_mm']:g}: at least {MIN_LENGTH_MM} mm"
+            raise ValueError(msg)
+        if table["width_mm"] and table["width_mm"] < MIN_WIDTH_MM:
+            msg = f"render.width_mm (--width) {table['width_mm']:g}: at least {MIN_WIDTH_MM} mm, or 0 for the default"
+            raise ValueError(msg)
         return cls(**table)
 
 
@@ -410,8 +459,8 @@ class Settings:
 
     @classmethod
     def of(cls, cfg: dict[str, Any]) -> Settings:
-        """The settings `cfg` holds, typed. Raises ValueError, naming it, for a table or a setting it lacks, or a value
-        that is not of its kind; as --config files are merged, not checked, it ignores what no run reads."""
+        """The settings `cfg` holds, typed. Raises SettingsError, naming it, for a table or a setting it lacks, or a
+        value that is not of its kind; what no run reads is left aside: see strays()."""
 
         def table(name: str, of: type[DataclassInstance]) -> dict[str, Any]:
             return _section(cfg.get(name), name, of)
@@ -438,7 +487,19 @@ class Settings:
             )
         except (TypeError, ValueError) as exc:  # a number that is text, a list that is no list of pairs…
             msg = f"settings: {exc}"
-            raise ValueError(msg) from exc
+            raise SettingsError(msg) from exc
+
+    def unknown_categories(self) -> list[tuple[str, str]]:
+        """The settings that name a category there is none of, each with the name: a slip that would go unnoticed."""
+        lists = (
+            ("pois.enabled", self.pois.enabled),
+            ("hours.categories", self.hours.categories),
+            ("towns.shops", self.towns.shops),
+            ("booklet.water", self.booklet.water),
+            ("booklet.food", self.booklet.food),
+            ("booklet.counted", self.booklet.counted),
+        )
+        return [(setting, name) for setting, names in lists for name in names if name not in self.categories]
 
 
 def _section(table: object, name: str, of: type[DataclassInstance] | None = None) -> dict[str, Any]:
@@ -455,4 +516,24 @@ def _section(table: object, name: str, of: type[DataclassInstance] | None = None
     if missing := [key for key in keys if key not in table]:
         msg = f"no {', '.join(f'{name}.{key}' for key in missing)}"
         raise ValueError(msg)
+    for f in fields(of):
+        if wrong := _wrong(table[f.name], str(f.type), blank=f"{name}.{f.name}" in MAY_BE_BLANK):
+            msg = f"{name}.{f.name} should be {wrong}, not {table[f.name]!r}"
+            raise ValueError(msg)
     return {key: table[key] for key in keys}
+
+
+MAY_BE_BLANK = {"ride.speed_kmh", "ride.climb_min_per_100m"}  # numbers a form may leave empty, for 0
+
+
+def _wrong(value: object, kind: str, *, blank: bool) -> str | None:
+    """What a field of the type `kind` should be, when `value` is none; None when it is fine."""
+    if kind in {"float", "int"} and not (blank and not value):
+        return None if isinstance(value, int | float) and not isinstance(value, bool) else "a number"
+    if kind == "bool":
+        return None if isinstance(value, bool) else "true or false"
+    if kind.startswith("tuple"):
+        return None if isinstance(value, list | tuple) else "a list"
+    if kind.startswith("dict"):
+        return None if isinstance(value, dict) else "a table"
+    return None
