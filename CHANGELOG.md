@@ -1,3 +1,30 @@
+## v0.8.0 (2026-12-21)
+
+### Feat
+
+- **booklet**: key the figures under a stop's km on the cover
+- **booklet**: fit the km column to the route's longest km
+- **render**: fit the strips' km column to the route's longest km
+- **cli**: keep --margin, setting both sides of the arrival window
+- **ride**: asymmetric arrival window, 5 % early and 20 % late
+
+### Fix
+
+- tell cash machines from vending machines, and read GPX in its encoding
+- say what is wrong in a config file, and check that files are written
+- **gui**: say why a road book isn't made, and keep a phone's settings apart
+- survive a cut connection, and save the lookup caches safely
+- keep the summit of a climb to the finish before FINISH
+- find the browser for the PDF export on a Mac
+- **deps**: move to NiceGUI 4.2, which drops the vulnerable orjson
+- respect the layout set in a config file
+- don't cache an Overpass timeout as nothing found
+- **osm**: compare cache timestamps as UTC-aware datetimes
+- **render**: scale the fallbacks for Segoe UI to its widths
+- **deps**: bump certifi to 2026.10.19
+- **hours**: say a shop is closed when you pass, then when it is open
+- **typing**: annotate the context managers as Generator, as ty 0.0.85 asks
+
 ## v0.7.0 (2026-10-13)
 
 ### Feat
